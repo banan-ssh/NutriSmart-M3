@@ -1,20 +1,30 @@
+<?php
 session_start();
 require 'db.php';
 
-$diet = $_GET['diet'] ?? '';
-$sql = "SELECT m.*, n.calories, n.protein, n.carbs, n.fats
-        FROM Meals m
-        LEFT JOIN Nutritional_Info n ON m.meal_id = n.meal_id";
-$params = [];
+$allowed_diets = ['High-Protein', 'Low-Carb', 'Vegetarian', 'Balanced'];
+$diet = $_GET['diet'] ?? 'All';
 
-if ($diet !== '' && $diet !== 'All') {
-    $sql .= " WHERE m.diet_type = ?";
-    $params[] = $diet;
+$sql = "SELECT m.*, n.calories, n.protein, n.carbs, n.fats
+        FROM Meals AS m
+        LEFT JOIN Nutritional_Info AS n ON m.meal_id = n.meal_id";
+
+if ($diet !== '' && $diet !== 'All' && in_array($diet, $allowed_diets, true)) {
+    $safe_diet = mysqli_real_escape_string($conn, $diet);
+    $sql .= " WHERE m.diet_type = '$safe_diet'";
+} else {
+    $diet = 'All';
 }
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$meals = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$sql .= " ORDER BY m.meal_id ASC";
+
+$meals = [];
+$res = mysqli_query($conn, $sql);
+if ($res) {
+    while ($row = mysqli_fetch_assoc($res)) {
+        $meals[] = $row;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -26,10 +36,11 @@ $meals = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <h2>Menu</h2>
     <form method="GET">
         <select name="diet">
-            <option value="All">All</option>
-            <option value="High Protein" <?= $diet === 'High Protein' ? 'selected' : '' ?>>High Protein</option>
-            <option value="Low Carb" <?= $diet === 'Low Carb' ? 'selected' : '' ?>>Low Carb</option>
+            <option value="All" <?= $diet === 'All' ? 'selected' : '' ?>>All</option>
+            <option value="High-Protein" <?= $diet === 'High-Protein' ? 'selected' : '' ?>>High-Protein</option>
+            <option value="Low-Carb" <?= $diet === 'Low-Carb' ? 'selected' : '' ?>>Low-Carb</option>
             <option value="Vegetarian" <?= $diet === 'Vegetarian' ? 'selected' : '' ?>>Vegetarian</option>
+            <option value="Balanced" <?= $diet === 'Balanced' ? 'selected' : '' ?>>Balanced</option>
         </select>
         <button type="submit">Filter</button>
     </form>
@@ -39,7 +50,10 @@ $meals = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <b><?= htmlspecialchars($m['name']) ?></b> - <?= number_format((float)$m['price'], 2) ?> JOD<br>
             <?= htmlspecialchars($m['description'] ?? '') ?><br>
             <?= htmlspecialchars($m['diet_type'] ?? '') ?><br>
-            Calories: <?= (int)$m['calories'] ?> | Protein: <?= (float)$m['protein'] ?> | Carbs: <?= (float)$m['carbs'] ?> | Fats: <?= (float)$m['fats'] ?><br>
+            Calories: <?= (int)($m['calories'] ?? 0) ?> |
+            Protein: <?= (float)($m['protein'] ?? 0) ?> |
+            Carbs: <?= (float)($m['carbs'] ?? 0) ?> |
+            Fats: <?= (float)($m['fats'] ?? 0) ?><br>
             <a href="customize_meal.php?meal_id=<?= (int)$m['meal_id'] ?>">Customize</a>
         </div>
     <?php endforeach; ?>
