@@ -12,23 +12,24 @@ $message = "";
 $selected_diet = "Balanced";
 $allowed_diets = ["Balanced", "Low-Carb", "Vegetarian", "High-Protein"];
 
-if (isset($_GET["diet"]) && in_array($_GET["diet"], $allowed_diets)) {
+if (isset($_GET["diet"]) && in_array($_GET["diet"], $allowed_diets, true)) {
     $selected_diet = $_GET["diet"];
 } else {
-    $check = mysqli_query($conn, "SELECT diet_type FROM Health_Metrics WHERE user_id = $user_id");
+    $check = mysqli_query($conn, "SELECT diet_type FROM Health_Metrics WHERE user_id = $user_id LIMIT 1");
     if ($check && mysqli_num_rows($check) > 0) {
         $row = mysqli_fetch_assoc($check);
-        if (in_array($row["diet_type"], $allowed_diets)) {
+        if (in_array($row["diet_type"], $allowed_diets, true)) {
             $selected_diet = $row["diet_type"];
         }
     }
 }
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $posted_diet = $_POST["diet_type"];
-    if (in_array($posted_diet, $allowed_diets)) {
+    $posted_diet = $_POST["diet_type"] ?? "";
+    if (in_array($posted_diet, $allowed_diets, true)) {
         $selected_diet = $posted_diet;
-        $sql = "UPDATE Health_Metrics SET diet_type = '$selected_diet' WHERE user_id = $user_id";
+        $safe_diet = mysqli_real_escape_string($conn, $selected_diet);
+        $sql = "UPDATE Health_Metrics SET diet_type = '$safe_diet' WHERE user_id = $user_id";
         if (mysqli_query($conn, $sql)) {
             $message = "Diet updated.";
         } else {
@@ -38,8 +39,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $message = "Invalid diet selection.";
     }
 }
+
 $meals = [];
-$meal_sql = "SELECT meal_id, name, calories, diet_type FROM Meals WHERE diet_type = '$selected_diet'";
+$safe_diet = mysqli_real_escape_string($conn, $selected_diet);
+$meal_sql = "SELECT m.meal_id, m.name, m.diet_type, COALESCE(n.calories, 0) AS calories
+             FROM Meals AS m
+             LEFT JOIN Nutritional_Info AS n ON n.meal_id = m.meal_id
+             WHERE m.diet_type = '$safe_diet'
+             ORDER BY m.meal_id ASC";
 $meal_result = mysqli_query($conn, $meal_sql);
 if ($meal_result) {
     while ($row = mysqli_fetch_assoc($meal_result)) {
@@ -55,21 +62,21 @@ if ($meal_result) {
 </head>
 <body>
     <h2>Diet Selection and Meals</h2>
-    <?php if ($message != "") echo "<p>$message</p>"; ?>
+    <?php if ($message != "") echo "<p>" . htmlspecialchars($message, ENT_QUOTES, "UTF-8") . "</p>"; ?>
 
     <form method="POST" action="diet_selection.php">
         <label>Select Diet:</label>
         <select name="diet_type">
             <?php foreach ($allowed_diets as $diet) { ?>
-                <option value="<?php echo $diet; ?>" <?php if ($diet == $selected_diet) echo "selected"; ?>>
-                    <?php echo $diet; ?>
+                <option value="<?php echo htmlspecialchars($diet, ENT_QUOTES, "UTF-8"); ?>" <?php if ($diet == $selected_diet) echo "selected"; ?>>
+                    <?php echo htmlspecialchars($diet, ENT_QUOTES, "UTF-8"); ?>
                 </option>
             <?php } ?>
         </select>
         <button type="submit">Save Diet</button>
     </form>
 
-    <h3>Matching Meals (<?php echo $selected_diet; ?>)</h3>
+    <h3>Matching Meals (<?php echo htmlspecialchars($selected_diet, ENT_QUOTES, "UTF-8"); ?>)</h3>
     <table border="1">
         <tr>
             <th>Meal ID</th>
@@ -80,10 +87,10 @@ if ($meal_result) {
         <?php if (count($meals) > 0) { ?>
             <?php foreach ($meals as $meal) { ?>
                 <tr>
-                    <td><?php echo $meal["meal_id"]; ?></td>
-                    <td><?php echo $meal["name"]; ?></td>
-                    <td><?php echo $meal["calories"]; ?></td>
-                    <td><?php echo $meal["diet_type"]; ?></td>
+                    <td><?php echo (int) $meal["meal_id"]; ?></td>
+                    <td><?php echo htmlspecialchars($meal["name"], ENT_QUOTES, "UTF-8"); ?></td>
+                    <td><?php echo (int) $meal["calories"]; ?></td>
+                    <td><?php echo htmlspecialchars($meal["diet_type"], ENT_QUOTES, "UTF-8"); ?></td>
                 </tr>
             <?php } ?>
         <?php } else { ?>
