@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS Nutritional_Info (
         ON DELETE CASCADE
 );
 
-INSERT INTO NUTRITIONAL_INFO (meal_id, calories, protein, carbs, fats) VALUES
+INSERT INTO Nutritional_Info (meal_id, calories, protein, carbs, fats) VALUES
 (1, 520, 48.0, 35.0, 16.0),
 (2, 610, 46.0, 32.0, 28.0),
 (3, 560, 42.0, 12.0, 34.0),
