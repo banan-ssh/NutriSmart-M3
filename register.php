@@ -9,15 +9,18 @@ if ($_POST) {
     $email = trim($_POST["email"]);
     $password = trim($_POST["password"]);
     $role = "Customer";
-
+    
     $check_sql = "SELECT user_id FROM Users WHERE email = '$email'";
     $check_res = mysqli_query($conn, $check_sql);
-
+    
     if (mysqli_num_rows($check_res) > 0) {
         $error = "EMAIL ALREADY EXISTS";
     } else {
+
+        // Hash the password before storing it in the database
         $password_hash = password_hash($password, PASSWORD_DEFAULT);
 
+        // Insert the new user into the database
         $insert_sql = "INSERT INTO Users (name, email, password_hash, role)
                        VALUES ('$name', '$email', '$password_hash', '$role')";
 
@@ -29,6 +32,7 @@ if ($_POST) {
     }
 }
 ?>
+<!-- HTML code for the register form -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -36,7 +40,7 @@ if ($_POST) {
 </head>
 <body>
     <h2>Create Account</h2>
-
+    
     <?php
     if ($error != "") {
         echo "<p style='color: red;'>$error</p>";
@@ -45,7 +49,7 @@ if ($_POST) {
         echo "<p style='color: green;'>$success</p>";
     }
     ?>
-
+    <!-- Registration form -->
     <form method="POST">
         <label>Name:</label><br>
         <input type="text" name="name" required><br><br>
