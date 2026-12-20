@@ -58,5 +58,6 @@ if ($_POST) {
 
         <button type="submit">Login</button>
     </form>
+    <p>Don't have an account? <a href="register.php">Register</a></p>
 </body>
 </html>
