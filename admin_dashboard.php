@@ -20,50 +20,47 @@ $metrics = [
     'pending_orders' => 0
 ];
 
-$q_meals = mysqli_query($conn, 'SELECT COUNT(*) AS cnt FROM MEALS');
+$q_meals = mysqli_query($conn, 'SELECT COUNT(*) AS cnt FROM Meals');
 if ($q_meals && mysqli_num_rows($q_meals) > 0) {
     $row = mysqli_fetch_assoc($q_meals);
-    $metrics['total_meals'] = (int) $row['cnt'];
+    $metrics['total_meals'] = (int)$row['cnt'];
 }
 
-$q_orders = mysqli_query($conn, 'SELECT COUNT(*) AS cnt FROM ORDERS');
+$q_orders = mysqli_query($conn, 'SELECT COUNT(*) AS cnt FROM Orders');
 if ($q_orders && mysqli_num_rows($q_orders) > 0) {
     $row = mysqli_fetch_assoc($q_orders);
-    $metrics['total_orders'] = (int) $row['cnt'];
+    $metrics['total_orders'] = (int)$row['cnt'];
 }
 
-$q_pending = mysqli_query($conn, "SELECT COUNT(*) AS cnt FROM ORDERS WHERE status = 'Pending'");
+$q_pending = mysqli_query($conn, "SELECT COUNT(*) AS cnt FROM Orders WHERE status = 'Pending'");
 if ($q_pending && mysqli_num_rows($q_pending) > 0) {
     $row = mysqli_fetch_assoc($q_pending);
-    $metrics['pending_orders'] = (int) $row['cnt'];
+    $metrics['pending_orders'] = (int)$row['cnt'];
 }
 
 $editMeal = null;
-if (isset($_GET['edit_id']) && is_numeric($_GET['edit_id'])) {
-    $editId = (int) $_GET['edit_id'];
-    $edit_sql = "
+if (isset($_GET['edit_id']) && is_numeric($_GET['edit_id'])) {$editId = (int) $_GET['edit_id'];$edit_sql = "
         SELECT m.*, n.calories, n.protein, n.carbs, n.fats
-        FROM MEALS AS m
-        LEFT JOIN NUTRITIONAL_INFO AS n ON n.meal_id = m.meal_id
+        FROM Meals AS m
+        LEFT JOIN Nutritional_Info AS n ON n.meal_id = m.meal_id
         WHERE m.meal_id = $editId
     ";
-    $edit_res = mysqli_query($conn, $edit_sql);
+    $edit_res = mysqli_query($conn,$edit_sql);
     if ($edit_res && mysqli_num_rows($edit_res) > 0) {
         $editMeal = mysqli_fetch_assoc($edit_res);
     }
 }
 
-$meals = [];
-$meals_sql = "
+$meals = [];$meals_sql = "
     SELECT m.*, n.calories, n.protein, n.carbs, n.fats
-    FROM MEALS AS m
-    LEFT JOIN NUTRITIONAL_INFO AS n ON n.meal_id = m.meal_id
+    FROM Meals AS m
+    LEFT JOIN Nutritional_Info AS n ON n.meal_id = m.meal_id
     ORDER BY m.meal_id DESC
 ";
-$meals_res = mysqli_query($conn, $meals_sql);
+$meals_res = mysqli_query($conn,$meals_sql);
 if ($meals_res) {
     while ($row = mysqli_fetch_assoc($meals_res)) {
-        $meals[] = $row;
+        $meals[] =$row;
     }
 }
 
@@ -100,22 +97,21 @@ $token = csrf_token();
             <?php endif; ?>
             <div>
                 <input name="name" placeholder="Meal name" required maxlength="100" value="<?= h($editMeal['name'] ?? '') ?>">
-                <input name="price" type="number" step="0.01" min="0" placeholder="Price (JOD)" required value="<?= h(isset($editMeal['price']) ? (string) $editMeal['price'] : '') ?>">
+                <input name="price" type="number" step="0.01" min="0" placeholder="Price (JOD)" required value="<?= h(isset($editMeal['price']) ? (string)$editMeal['price'] : '') ?>">
                 <input name="category" placeholder="Category" maxlength="50" value="<?= h($editMeal['category'] ?? '') ?>">
                 <select name="diet_type">
                     <?php
-                    $currentDiet = $editMeal['diet_type'] ?? 'Balanced';
-                    foreach ($allowed_diets as $diet) {
-                        $selected = ($diet === $currentDiet) ? 'selected' : '';
+                    $currentDiet =$editMeal['diet_type'] ?? 'Balanced';
+                    foreach ($allowed_diets as $diet) {$selected = ($diet ===$currentDiet) ? 'selected' : '';
                         echo '<option value="' . h($diet) . '" ' . $selected . '>' . h($diet) . '</option>';
                     }
                     ?>
                 </select>
                 <input name="image_url" type="url" placeholder="Image URL" maxlength="255" value="<?= h($editMeal['image_url'] ?? '') ?>">
-                <input name="calories" type="number" min="0" placeholder="Calories (kcal)" required value="<?= h(isset($editMeal['calories']) ? (string) $editMeal['calories'] : '') ?>">
-                <input name="protein" type="number" step="0.1" min="0" placeholder="Protein (g)" value="<?= h(isset($editMeal['protein']) ? (string) $editMeal['protein'] : '') ?>">
-                <input name="carbs" type="number" step="0.1" min="0" placeholder="Carbohydrates (g)" value="<?= h(isset($editMeal['carbs']) ? (string) $editMeal['carbs'] : '') ?>">
-                <input name="fats" type="number" step="0.1" min="0" placeholder="Fats (g)" value="<?= h(isset($editMeal['fats']) ? (string) $editMeal['fats'] : '') ?>">
+                <input name="calories" type="number" min="0" placeholder="Calories (kcal)" required value="<?= h(isset($editMeal['calories']) ? (string)$editMeal['calories'] : '') ?>">
+                <input name="protein" type="number" step="0.1" min="0" placeholder="Protein (g)" value="<?= h(isset($editMeal['protein']) ? (string)$editMeal['protein'] : '') ?>">
+                <input name="carbs" type="number" step="0.1" min="0" placeholder="Carbohydrates (g)" value="<?= h(isset($editMeal['carbs']) ? (string)$editMeal['carbs'] : '') ?>">
+                <input name="fats" type="number" step="0.1" min="0" placeholder="Fats (g)" value="<?= h(isset($editMeal['fats']) ? (string)$editMeal['fats'] : '') ?>">
             </div>
             <p><textarea name="description" placeholder="Meal description"><?= h($editMeal['description'] ?? '') ?></textarea></p>
             <button type="submit"><?= $editMeal ? 'Save changes' : 'Add meal' ?></button>
@@ -128,7 +124,7 @@ $token = csrf_token();
         <table border="1">
             <thead><tr><th>ID</th><th>Meal</th><th>Category / Diet</th><th>Price</th><th>Nutrition</th><th>Actions</th></tr></thead>
             <tbody>
-            <?php foreach ($meals as $meal): ?>
+            <?php foreach ($meals as$meal): ?>
                 <tr>
                     <td>#<?= (int) $meal['meal_id'] ?></td>
                     <td><strong><?= h($meal['name']) ?></strong><br><?= h($meal['description']) ?></td>

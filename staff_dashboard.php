@@ -25,11 +25,14 @@ $counts_sql = "
         COALESCE(SUM(status = 'Preparing'), 0) AS preparing_cnt,
         COALESCE(SUM(status = 'Delivered'), 0) AS delivered_cnt,
         COUNT(*) AS total_cnt
-    FROM ORDERS
+    FROM Orders
 ";
 $counts_res = mysqli_query($conn, $counts_sql);
-if ($counts_res && mysqli_num_rows($counts_res) > 0) {
-    $counts = mysqli_fetch_assoc($counts_res);
+if ($counts_res) {
+    $row = mysqli_fetch_assoc($counts_res);
+    if ($row) {
+        $counts = $row;
+    }
 }
 
 $sql = "
@@ -41,8 +44,8 @@ $sql = "
         o.delivery_address,
         u.name AS customer_name,
         COALESCE(items.items_summary, '-') AS items_summary
-    FROM ORDERS AS o
-    INNER JOIN USERS AS u ON u.user_id = o.user_id
+    FROM Orders AS o
+    INNER JOIN Users AS u ON u.user_id = o.user_id
     LEFT JOIN (
         SELECT
             oi.order_id,
@@ -58,8 +61,8 @@ $sql = "
                 ORDER BY oi.order_item_id
                 SEPARATOR ' | '
             ) AS items_summary
-        FROM ORDER_ITEMS AS oi
-        LEFT JOIN MEALS AS m ON m.meal_id = oi.meal_id
+        FROM Order_Items AS oi
+        LEFT JOIN Meals AS m ON m.meal_id = oi.meal_id
         GROUP BY oi.order_id
     ) AS items ON items.order_id = o.order_id
     ORDER BY
