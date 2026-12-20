@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS Meals (
     meal_id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     description TEXT,
-    price DECIMAL(10,2),
+    price DECIMAL(10,2) NOT NULL,
     category VARCHAR(50),
     diet_type VARCHAR(50),
     image_url VARCHAR(255)
@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS Meals (
 
 CREATE TABLE IF NOT EXISTS Nutritional_Info (
     info_id INT AUTO_INCREMENT PRIMARY KEY,
-    meal_id INT,
+    meal_id INT NOT NULL UNIQUE,
     calories INT,
     protein DECIMAL(8,2),
     carbs DECIMAL(8,2),
