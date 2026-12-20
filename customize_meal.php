@@ -3,14 +3,20 @@ session_start();
 require 'db.php';
 
 $meal_id = (int)($_GET['meal_id'] ?? $_POST['meal_id'] ?? 1);
-$stmt = $conn->prepare("SELECT m.*, n.calories, n.protein, n.carbs, n.fats
-                        FROM Meals m
-                        LEFT JOIN Nutritional_Info n ON m.meal_id = n.meal_id
-                        WHERE m.meal_id = ?");
-$stmt->bind_param("i", $meal_id);
-$stmt->execute();
-$meal = $stmt->get_result()->fetch_assoc();
-if (!$meal) { die('Meal not found'); }
+if ($meal_id <= 0) {
+    $meal_id = 1;
+}
+
+$sql = "SELECT m.*, n.calories, n.protein, n.carbs, n.fats
+        FROM Meals AS m
+        LEFT JOIN Nutritional_Info AS n ON m.meal_id = n.meal_id
+        WHERE m.meal_id = $meal_id
+        LIMIT 1";
+$res = mysqli_query($conn, $sql);
+$meal = ($res) ? mysqli_fetch_assoc($res) : null;
+if (!$meal) {
+    die('Meal not found');
+}
 
 $addons = [
     'Extra Chicken' => ['price' => 2.00, 'cal' => 165, 'pro' => 31,  'carb' => 0,  'fat' => 3.5],
@@ -24,7 +30,7 @@ $basePro   = (float)($meal['protein'] ?? 0);
 $baseCarb  = (float)($meal['carbs'] ?? 0);
 $baseFat   = (float)($meal['fats'] ?? 0);
 
-$msg = '';
+$msg = isset($_GET['added']) ? 'Added' : '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $qty = max(1, (int)($_POST['qty'] ?? 1));
     $chosen = is_array($_POST['addons'] ?? null) ? $_POST['addons'] : [];
@@ -59,7 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'carbs'      => round($carb * $qty, 1),
         'fats'       => round($fat * $qty, 1),
     ];
-    $msg = 'Added';
+    header('Location: customize_meal.php?meal_id=' . $meal_id . '&added=1');
+    exit();
 }
 ?>
 <!DOCTYPE html>
