@@ -14,13 +14,24 @@ $protein = "";
 $carbs = "";
 $fats = "";
 $diet_type = "Balanced";
+
+$allowed_activities = ["Light", "Moderate", "Active"];
+$allowed_diets = ["Balanced", "Low-Carb", "Vegetarian", "High-Protein"];
+
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $weight = (float) $_POST["weight"];
-    $age = (int) $_POST["age"];
-    $water = (float) $_POST["water_intake_ratio"];
-    $activity = $_POST["activity_level"];
-    $exercise = $_POST["exercise_frequency"];
-    $diet_type = $_POST["diet_type"];
+    $weight = (float) ($_POST["weight"] ?? 0);
+    $age = (int) ($_POST["age"] ?? 0);
+    $water = (float) ($_POST["water_intake_ratio"] ?? 0);
+    $activity = $_POST["activity_level"] ?? "Light";
+    $exercise = trim($_POST["exercise_frequency"] ?? "");
+    $diet_type = $_POST["diet_type"] ?? "Balanced";
+
+    if (!in_array($activity, $allowed_activities, true)) {
+        $activity = "Light";
+    }
+    if (!in_array($diet_type, $allowed_diets, true)) {
+        $diet_type = "Balanced";
+    }
 
     $factor = 1.375;
     if ($activity == "Moderate") {
@@ -53,16 +64,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $protein = round(($calories * $p_ratio) / 4, 1);
     $carbs = round(($calories * $c_ratio) / 4, 1);
     $fats = round(($calories * $f_ratio) / 9, 1);
-$check = mysqli_query($conn, "SELECT metric_id FROM Health_Metrics WHERE user_id = $user_id");
 
-    if (mysqli_num_rows($check) > 0) {
+    $safe_activity = mysqli_real_escape_string($conn, $activity);
+    $safe_exercise = mysqli_real_escape_string($conn, $exercise);
+    $safe_diet = mysqli_real_escape_string($conn, $diet_type);
+
+    $check = mysqli_query($conn, "SELECT metric_id FROM Health_Metrics WHERE user_id = $user_id LIMIT 1");
+
+    if ($check && mysqli_num_rows($check) > 0) {
         $sql = "UPDATE Health_Metrics SET
                 weight = $weight,
                 age = $age,
                 water_intake_ratio = $water,
-                activity_level = '$activity',
-                exercise_frequency = '$exercise',
-                diet_type = '$diet_type',
+                activity_level = '$safe_activity',
+                exercise_frequency = '$safe_exercise',
+                diet_type = '$safe_diet',
                 daily_calories = $calories,
                 protein_g = $protein,
                 carbs_g = $carbs,
@@ -72,7 +88,7 @@ $check = mysqli_query($conn, "SELECT metric_id FROM Health_Metrics WHERE user_id
         $sql = "INSERT INTO Health_Metrics
                 (user_id, weight, age, water_intake_ratio, activity_level, exercise_frequency, diet_type, daily_calories, protein_g, carbs_g, fats_g)
                 VALUES
-                ($user_id, $weight, $age, $water, '$activity', '$exercise', '$diet_type', $calories, $protein, $carbs, $fats)";
+                ($user_id, $weight, $age, $water, '$safe_activity', '$safe_exercise', '$safe_diet', $calories, $protein, $carbs, $fats)";
     }
 
     if (mysqli_query($conn, $sql)) {
@@ -85,13 +101,12 @@ $check = mysqli_query($conn, "SELECT metric_id FROM Health_Metrics WHERE user_id
 <!DOCTYPE html>
 <html>
 <head>
-    
     <title>Health Profile</title>
 </head>
 <body>
     <h2>Health Profile and Calorie Calculator</h2>
-    <?php if ($message != "") echo "<p>$message</p>"; ?>
-<form method="POST" action="health_profile.php">
+    <?php if ($message != "") echo "<p>" . htmlspecialchars($message, ENT_QUOTES, "UTF-8") . "</p>"; ?>
+    <form method="POST" action="health_profile.php">
         <label>Weight (kg):</label>
         <input type="number" step="0.1" name="weight" required><br><br>
 
@@ -100,7 +115,8 @@ $check = mysqli_query($conn, "SELECT metric_id FROM Health_Metrics WHERE user_id
 
         <label>Water Intake Ratio (L):</label>
         <input type="number" step="0.1" name="water_intake_ratio" value="2.0"><br><br>
-<label>Activity Level:</label>
+
+        <label>Activity Level:</label>
         <select name="activity_level">
             <option value="Light">Light</option>
             <option value="Moderate">Moderate</option>
@@ -108,7 +124,7 @@ $check = mysqli_query($conn, "SELECT metric_id FROM Health_Metrics WHERE user_id
         </select><br><br>
 
         <label>Exercise Frequency:</label>
-        <input type="text" name="exercise_frequency" placeholder="3-4 times/week" required><br><br>
+        <input type="text" name="exercise_frequency" maxlength="50" placeholder="3-4 times/week" required><br><br>
 
         <label>Diet Type:</label>
         <select name="diet_type">
@@ -120,10 +136,11 @@ $check = mysqli_query($conn, "SELECT metric_id FROM Health_Metrics WHERE user_id
 
         <button type="submit">Save and Calculate</button>
     </form>
-<?php if ($calories != "") { ?>
+
+    <?php if ($calories != "") { ?>
         <h3>Daily Targets:</h3>
-        <p>Calories: <?php echo $calories; ?> kcal</p>
-        <p>Protein: <?php echo $protein; ?> g | Carbs: <?php echo $carbs; ?> g | Fats: <?php echo $fats; ?> g</p>
+        <p>Calories: <?php echo (int) $calories; ?> kcal</p>
+        <p>Protein: <?php echo (float) $protein; ?> g | Carbs: <?php echo (float) $carbs; ?> g | Fats: <?php echo (float) $fats; ?> g</p>
         <a href="diet_selection.php?diet=<?php echo urlencode($diet_type); ?>">Go to Diet Selection</a>
     <?php } ?>
 </body>
