@@ -63,8 +63,8 @@ $token = csrf_token();
 </head>
 <body>
 <header>
-    <div><strong>NutriSmart — Admin Dashboard</strong><div>Menu management (FR-09)</div></div>
-    <div><?= h($_SESSION['name'] ?? 'Admin') ?> | <a href="logout.php">Logout</a></div>
+    <div><strong>NutriSmart — Admin Dashboard</strong><div>Menu management</div></div>
+    <div><?= h($_SESSION['name'] ?? 'Admin') ?> |</div>
 </header>
 <ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
     <li><a href="health_profile.php">Health Profile</a></li>
