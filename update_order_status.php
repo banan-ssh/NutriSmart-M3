@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 verify_csrf($_POST['csrf_token'] ?? null);
 
 $orderId = (int) ($_POST['order_id'] ?? 0);
-$newStatus = $_POST['status'] ?? '';
+$newStatus = is_string($_POST['status'] ?? null) ? $_POST['status'] : '';
 $allowedStatuses = ['Pending', 'Preparing', 'Delivered', 'Cancelled'];
 
 if ($orderId <= 0 || !in_array($newStatus, $allowedStatuses, true)) {

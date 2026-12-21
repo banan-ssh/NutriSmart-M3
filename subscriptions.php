@@ -1,6 +1,8 @@
 <?php
-session_start();
-require_once "db.php";
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/db.php';
 
 $user_id = $_SESSION['user_id'] ?? null;
 $role    = $_SESSION['role'] ?? '';
@@ -9,11 +11,8 @@ $message = "";
 $has_active = false;
 if ($user_id) {
     $uid = (int) $user_id;
-    $check_sql = "SELECT subscription_id FROM Subscriptions WHERE user_id = $uid AND status = 'Active' LIMIT 1";
-    $check_res = mysqli_query($conn, $check_sql);
-    if ($check_res && mysqli_num_rows($check_res) > 0) {
-        $has_active = true;
-    }
+    $check_res = mysqli_query($conn, "SELECT subscription_id FROM Subscriptions WHERE user_id = $uid AND status = 'Active' LIMIT 1");
+    $has_active = ($check_res && mysqli_num_rows($check_res) > 0);
 }
 
 if (isset($_POST['subscribe'])) {
@@ -26,13 +25,11 @@ if (isset($_POST['subscribe'])) {
         $plan = $_POST['plan_type'] ?? '';
         $start = date("Y-m-d");
 
-        if ($plan === "Weekly") {
-            $end = date("Y-m-d", strtotime("+1 week"));
-        } elseif ($plan === "Monthly") {
-            $end = date("Y-m-d", strtotime("+1 month"));
-        } else {
-            $end = null;
-        }
+        $end = match ($plan) {
+            "Weekly"  => date("Y-m-d", strtotime("+1 week")),
+            "Monthly" => date("Y-m-d", strtotime("+1 month")),
+            default   => null,
+        };
 
         if ($end === null) {
             $message = "Invalid subscription plan.";
@@ -66,8 +63,7 @@ if (isset($_POST['cancel'])) {
 
         if (mysqli_query($conn, $sql) && mysqli_affected_rows($conn) > 0) {
             $message = "Subscription cancelled successfully!";
-            $check_sql = "SELECT subscription_id FROM Subscriptions WHERE user_id = $uid AND status = 'Active' LIMIT 1";
-            $check_res = mysqli_query($conn, $check_sql);
+            $check_res = mysqli_query($conn, "SELECT subscription_id FROM Subscriptions WHERE user_id = $uid AND status = 'Active' LIMIT 1");
             $has_active = ($check_res && mysqli_num_rows($check_res) > 0);
         } else {
             $message = "Subscription could not be cancelled.";
@@ -78,8 +74,7 @@ if (isset($_POST['cancel'])) {
 $subscriptions = [];
 if ($user_id) {
     $uid = (int) $user_id;
-    $sql = "SELECT * FROM Subscriptions WHERE user_id = $uid ORDER BY subscription_id DESC";
-    $result = mysqli_query($conn, $sql);
+    $result = mysqli_query($conn, "SELECT * FROM Subscriptions WHERE user_id = $uid ORDER BY subscription_id DESC");
     if ($result) {
         while ($row = mysqli_fetch_assoc($result)) {
             $subscriptions[] = $row;
@@ -111,32 +106,32 @@ if ($user_id) {
     <?php } ?>
 
     <li><a href="logout.php">Logout</a></li>
-    </ul>
+</ul>
 
 <p>Choose your subscription plan.</p>
 
 <?php if ($message !== ""): ?>
-    <p><?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?></p>
+    <p><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></p>
 <?php endif; ?>
 
 <h2>Weekly Plan</h2>
 <p>Enjoy healthy meals for one week.</p>
 <form method="POST">
     <input type="hidden" name="plan_type" value="Weekly">
-    <button type="submit" name="subscribe" <?php echo $has_active ? 'disabled' : ''; ?>>Subscribe Weekly</button>
+    <button type="submit" name="subscribe" <?= $has_active ? 'disabled' : '' ?>>Subscribe Weekly</button>
 </form>
 
 <h2>Monthly Plan</h2>
 <p>Enjoy healthy meals for one month.</p>
 <form method="POST">
     <input type="hidden" name="plan_type" value="Monthly">
-    <button type="submit" name="subscribe" <?php echo $has_active ? 'disabled' : ''; ?>>Subscribe Monthly</button>
+    <button type="submit" name="subscribe" <?= $has_active ? 'disabled' : '' ?>>Subscribe Monthly</button>
 </form>
 
 <h2>My Subscriptions</h2>
 <?php if (!$user_id): ?>
     <p>Please log in to manage your subscriptions.</p>
-<?php elseif (count($subscriptions) > 0): ?>
+<?php elseif ($subscriptions): ?>
     <table border="1">
         <tr>
             <th>Plan</th>
@@ -147,15 +142,14 @@ if ($user_id) {
         </tr>
         <?php foreach ($subscriptions as $sub): ?>
             <tr>
-                <td><?php echo htmlspecialchars($sub['plan_type'], ENT_QUOTES, 'UTF-8'); ?></td>
-                <td><?php echo htmlspecialchars($sub['start_date'], ENT_QUOTES, 'UTF-8'); ?></td>
-                <td><?php echo htmlspecialchars($sub['end_date'], ENT_QUOTES, 'UTF-8'); ?></td>
-                <td><?php echo htmlspecialchars($sub['status'], ENT_QUOTES, 'UTF-8'); ?></td>
+                <td><?= htmlspecialchars($sub['plan_type'], ENT_QUOTES, 'UTF-8') ?></td>
+                <td><?= htmlspecialchars($sub['start_date'], ENT_QUOTES, 'UTF-8') ?></td>
+                <td><?= htmlspecialchars($sub['end_date'], ENT_QUOTES, 'UTF-8') ?></td>
+                <td><?= htmlspecialchars($sub['status'], ENT_QUOTES, 'UTF-8') ?></td>
                 <td>
                     <?php if ($sub['status'] === "Active"): ?>
                         <form method="POST">
-                            <input type="hidden" name="subscription_id"
-                                   value="<?php echo (int) $sub['subscription_id']; ?>">
+                            <input type="hidden" name="subscription_id" value="<?= (int) $sub['subscription_id'] ?>">
                             <button type="submit" name="cancel">Cancel</button>
                         </form>
                     <?php else: ?>

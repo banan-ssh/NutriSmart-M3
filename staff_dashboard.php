@@ -8,11 +8,6 @@ require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/db.php';
 require_role(['Staff', 'Admin']);
 
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit();
-}
-
 $counts = [
     'pending_cnt' => 0,
     'preparing_cnt' => 0,
@@ -29,11 +24,8 @@ $counts_sql = "
     FROM Orders
 ";
 $counts_res = mysqli_query($conn, $counts_sql);
-if ($counts_res) {
-    $row = mysqli_fetch_assoc($counts_res);
-    if ($row) {
-        $counts = $row;
-    }
+if ($counts_res && ($row = mysqli_fetch_assoc($counts_res))) {
+    $counts = array_map('intval', $row);
 }
 
 $sql = "
@@ -116,14 +108,14 @@ $allowedStatuses = ['Pending', 'Preparing', 'Delivered', 'Cancelled'];
     <?php } ?>
 
     <li><a href="logout.php">Logout</a></li>
-    </ul>
+</ul>
 
 <main>
     <section>
-        <div>All orders<strong><?= (int) $counts['total_cnt'] ?></strong></div>
-        <div>Pending<strong><?= (int) $counts['pending_cnt'] ?></strong></div>
-        <div>Preparing<strong><?= (int) $counts['preparing_cnt'] ?></strong></div>
-        <div>Delivered<strong><?= (int) $counts['delivered_cnt'] ?></strong></div>
+        <div>All orders<strong><?= $counts['total_cnt'] ?></strong></div>
+        <div>Pending<strong><?= $counts['pending_cnt'] ?></strong></div>
+        <div>Preparing<strong><?= $counts['preparing_cnt'] ?></strong></div>
+        <div>Delivered<strong><?= $counts['delivered_cnt'] ?></strong></div>
     </section>
     <section>
         <h2>Customer orders</h2>

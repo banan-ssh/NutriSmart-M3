@@ -13,6 +13,32 @@ verify_csrf($_POST['csrf_token'] ?? null);
 $action = $_POST['action'] ?? '';
 $mealId = (int) ($_POST['meal_id'] ?? 0);
 
+function upsert_nutrition(mysqli $conn, int $mealId, int $calories, float $protein, float $carbs, float $fats): void
+{
+    $stmt = mysqli_prepare($conn, 'SELECT info_id FROM Nutritional_Info WHERE meal_id = ? LIMIT 1');
+    mysqli_stmt_bind_param($stmt, 'i', $mealId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    $exists = ($res && mysqli_num_rows($res) > 0);
+    mysqli_stmt_close($stmt);
+
+    if ($exists) {
+        $stmt = mysqli_prepare(
+            $conn,
+            'UPDATE Nutritional_Info SET calories = ?, protein = ?, carbs = ?, fats = ? WHERE meal_id = ?'
+        );
+        mysqli_stmt_bind_param($stmt, 'idddi', $calories, $protein, $carbs, $fats, $mealId);
+    } else {
+        $stmt = mysqli_prepare(
+            $conn,
+            'INSERT INTO Nutritional_Info (meal_id, calories, protein, carbs, fats) VALUES (?, ?, ?, ?, ?)'
+        );
+        mysqli_stmt_bind_param($stmt, 'iiddd', $mealId, $calories, $protein, $carbs, $fats);
+    }
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+}
+
 if ($action === 'delete') {
     if ($mealId <= 0) {
         header('Location: admin_dashboard.php?error=invalid_input');
@@ -50,7 +76,8 @@ $name = trim($_POST['name'] ?? '');
 $description = trim($_POST['description'] ?? '');
 $price = (float) ($_POST['price'] ?? -1);
 $category = trim($_POST['category'] ?? '');
-$dietType = trim($_POST['diet_type'] ?? '');
+$allowedDiets = ['High-Protein', 'Low-Carb', 'Vegetarian'];
+$dietType = in_array($_POST['diet_type'] ?? '', $allowedDiets, true) ? $_POST['diet_type'] : 'High-Protein';
 $imageUrl = trim($_POST['image_url'] ?? '');
 $calories = (int) ($_POST['calories'] ?? -1);
 $protein = ($_POST['protein'] ?? '') === '' ? 0.0 : (float) $_POST['protein'];
@@ -72,29 +99,7 @@ try {
         mysqli_stmt_bind_param($stmt, 'ssdsssi', $name, $description, $price, $category, $dietType, $imageUrl, $mealId);
         mysqli_stmt_execute($stmt);
         mysqli_stmt_close($stmt);
-
-        $stmt = mysqli_prepare($conn, 'SELECT info_id FROM Nutritional_Info WHERE meal_id = ? LIMIT 1');
-        mysqli_stmt_bind_param($stmt, 'i', $mealId);
-        mysqli_stmt_execute($stmt);
-        $res = mysqli_stmt_get_result($stmt);
-        $exists = ($res && mysqli_num_rows($res) > 0);
-        mysqli_stmt_close($stmt);
-
-        if ($exists) {
-            $stmt = mysqli_prepare(
-                $conn,
-                'UPDATE Nutritional_Info SET calories = ?, protein = ?, carbs = ?, fats = ? WHERE meal_id = ?'
-            );
-            mysqli_stmt_bind_param($stmt, 'idddi', $calories, $protein, $carbs, $fats, $mealId);
-        } else {
-            $stmt = mysqli_prepare(
-                $conn,
-                'INSERT INTO Nutritional_Info (meal_id, calories, protein, carbs, fats) VALUES (?, ?, ?, ?, ?)'
-            );
-            mysqli_stmt_bind_param($stmt, 'iiddd', $mealId, $calories, $protein, $carbs, $fats);
-        }
-        mysqli_stmt_execute($stmt);
-        mysqli_stmt_close($stmt);
+        upsert_nutrition($conn, $mealId, $calories, $protein, $carbs, $fats);
     } elseif ($action === 'add') {
         $stmt = mysqli_prepare(
             $conn,
@@ -104,14 +109,7 @@ try {
         mysqli_stmt_execute($stmt);
         $newId = (int) mysqli_insert_id($conn);
         mysqli_stmt_close($stmt);
-
-        $stmt = mysqli_prepare(
-            $conn,
-            'INSERT INTO Nutritional_Info (meal_id, calories, protein, carbs, fats) VALUES (?, ?, ?, ?, ?)'
-        );
-        mysqli_stmt_bind_param($stmt, 'iiddd', $newId, $calories, $protein, $carbs, $fats);
-        mysqli_stmt_execute($stmt);
-        mysqli_stmt_close($stmt);
+        upsert_nutrition($conn, $newId, $calories, $protein, $carbs, $fats);
     } else {
         throw new Exception('Invalid action');
     }

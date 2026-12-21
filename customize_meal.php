@@ -1,9 +1,11 @@
 <?php
-session_start();
-require 'db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/db.php';
 $role = $_SESSION['role'] ?? '';
 
-$meal_id = (int)($_GET['meal_id'] ?? $_POST['meal_id'] ?? 1);
+$meal_id = (int) ($_GET['meal_id'] ?? $_POST['meal_id'] ?? 1);
 if ($meal_id <= 0) {
     $meal_id = 1;
 }
@@ -25,15 +27,15 @@ $addons = [
     'Broccoli'      => ['price' => 0.75, 'cal' => 55,  'pro' => 4,   'carb' => 10, 'fat' => 0.5],
 ];
 
-$basePrice = (float)($meal['price'] ?? 0);
-$baseCal   = (int)($meal['calories'] ?? 0);
-$basePro   = (float)($meal['protein'] ?? 0);
-$baseCarb  = (float)($meal['carbs'] ?? 0);
-$baseFat   = (float)($meal['fats'] ?? 0);
+$basePrice = (float) ($meal['price'] ?? 0);
+$baseCal   = (int) ($meal['calories'] ?? 0);
+$basePro   = (float) ($meal['protein'] ?? 0);
+$baseCarb  = (float) ($meal['carbs'] ?? 0);
+$baseFat   = (float) ($meal['fats'] ?? 0);
 
 $msg = isset($_GET['added']) ? 'Added' : '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $qty = max(1, (int)($_POST['qty'] ?? 1));
+    $qty = max(1, (int) ($_POST['qty'] ?? 1));
     $chosen = is_array($_POST['addons'] ?? null) ? $_POST['addons'] : [];
 
     $price = $basePrice;
@@ -54,6 +56,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
+        $_SESSION['cart'] = [];
+    }
+
     $_SESSION['cart'][] = [
         'meal_id'    => $meal_id,
         'name'       => $meal['name'],
@@ -71,28 +77,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!DOCTYPE html>
-<html >
+<html>
 <head>
-    
     <title>Customize Meal</title>
 </head>
 <body>
-    <ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
-    <li><a href="health_profile.php">Health Profile</a></li>
-    <li><a href="diet_selection.php">Diet Selection</a></li>
-    <li><a href="menu.php">Menu</a></li>
-    <li><a href="orders.php">Orders</a></li>
-    <li><a href="subscriptions.php">Subscriptions</a></li>
-
-    <?php if ($role === 'Staff' || $role === 'Admin') { ?>
-        <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
-    <?php } ?>
-
-    <?php if ($role === 'Admin') { ?>
-        <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
-    <?php } ?>
-
-    <li><a href="logout.php">Logout</a></li>
+    <ul>
+        <li><a href="health_profile.php">Health Profile</a></li>
+        <li><a href="diet_selection.php">Diet Selection</a></li>
+        <li><a href="menu.php">Menu</a></li>
+        <li><a href="orders.php">Orders</a></li>
+        <li><a href="subscriptions.php">Subscriptions</a></li>
+        <?php if ($role === 'Staff' || $role === 'Admin') { ?>
+            <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
+        <?php } ?>
+        <?php if ($role === 'Admin') { ?>
+            <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
+        <?php } ?>
+        <li><a href="logout.php">Logout</a></li>
     </ul>
 
     <h2><?= htmlspecialchars($meal['name']) ?></h2>
@@ -105,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="checkbox" class="addon" name="addons[]" value="<?= htmlspecialchars($name) ?>"
                        data-price="<?= $a['price'] ?>" data-cal="<?= $a['cal'] ?>"
                        data-pro="<?= $a['pro'] ?>" data-carb="<?= $a['carb'] ?>" data-fat="<?= $a['fat'] ?>">
-                <?= htmlspecialchars($name) ?> (+<?= number_format((float)$a['price'], 2) ?> JOD)
+                <?= htmlspecialchars($name) ?> (+<?= number_format((float) $a['price'], 2) ?> JOD)
             </label>
         <?php endforeach; ?>
         <br>

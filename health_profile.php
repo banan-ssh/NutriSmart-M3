@@ -1,6 +1,8 @@
 <?php
-session_start();
-include "db.php";
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/db.php';
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
@@ -13,7 +15,6 @@ $message = "";
 
 $allowed_activities = ["Light", "Moderate", "Active"];
 $allowed_diets = ["Low-Carb", "Vegetarian", "High-Protein"];
-
 
 $weight = "";
 $age = "";
@@ -49,17 +50,21 @@ if ($existing_res && mysqli_num_rows($existing_res) > 0) {
     $fats = (string) $row["fats_g"];
 }
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $weight_input = (float) ($_POST["weight"] ?? 0);
-    $age_input = (int) ($_POST["age"] ?? 0);
-    $water_input = (float) ($_POST["water_intake_ratio"] ?? 0);
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $raw_weight = trim((string) ($_POST["weight"] ?? ""));
+    $raw_age = trim((string) ($_POST["age"] ?? ""));
+    $raw_water = trim((string) ($_POST["water_intake_ratio"] ?? "0"));
+
+    $weight_input = (float) $raw_weight;
+    $age_input = (int) $raw_age;
+    $water_input = (float) $raw_water;
     $activity_input = $_POST["activity_level"] ?? "Light";
-    $exercise_input = trim($_POST["exercise_frequency"] ?? "");
+    $exercise_input = trim((string) ($_POST["exercise_frequency"] ?? ""));
     $diet_input = $_POST["diet_type"] ?? "High-Protein";
 
-    $weight = (string) $_POST["weight"];
-    $age = (string) $_POST["age"];
-    $water = (string) $_POST["water_intake_ratio"];
+    $weight = $raw_weight;
+    $age = $raw_age;
+    $water = $raw_water;
     $exercise = $exercise_input;
 
     if ($weight_input <= 0 || $age_input <= 0 || $water_input < 0) {
@@ -68,37 +73,26 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $activity = in_array($activity_input, $allowed_activities, true) ? $activity_input : "Light";
         $diet_type = in_array($diet_input, $allowed_diets, true) ? $diet_input : "High-Protein";
 
-        $factor = 1.375;
-        if ($activity == "Moderate") {
-            $factor = 1.55;
-        } elseif ($activity == "Active") {
-            $factor = 1.725;
-        }
+        $factors = ["Light" => 1.375, "Moderate" => 1.55, "Active" => 1.725];
+        $factor = $factors[$activity] ?? 1.375;
 
         $bmr = (10 * $weight_input) + (6.25 * 165) - (5 * $age_input) - 161;
-        $calories_calc = round($bmr * $factor);
+        $calories_calc = max(0, (int) round($bmr * $factor));
 
-        $p_ratio = 0.40;
-        $c_ratio = 0.35;
-        $f_ratio = 0.25;
-
-        if ($diet_type == "Low-Carb") {
-            $p_ratio = 0.35;
-            $c_ratio = 0.15;
-            $f_ratio = 0.50;
-        } elseif ($diet_type == "Vegetarian") {
-            $p_ratio = 0.25;
-            $c_ratio = 0.45;
-            $f_ratio = 0.30;
-        }
+        $ratios = [
+            "Low-Carb"     => [0.35, 0.15, 0.50],
+            "Vegetarian"   => [0.25, 0.45, 0.30],
+            "High-Protein" => [0.40, 0.35, 0.25],
+        ];
+        [$p_ratio, $c_ratio, $f_ratio] = $ratios[$diet_type] ?? [0.40, 0.35, 0.25];
 
         $protein_calc = round(($calories_calc * $p_ratio) / 4, 1);
-        $carbs_calc = round(($calories_calc * $c_ratio) / 4, 1);
-        $fats_calc = round(($calories_calc * $f_ratio) / 9, 1);
+        $carbs_calc   = round(($calories_calc * $c_ratio) / 4, 1);
+        $fats_calc    = round(($calories_calc * $f_ratio) / 9, 1);
 
         $safe_activity = mysqli_real_escape_string($conn, $activity);
         $safe_exercise = mysqli_real_escape_string($conn, $exercise_input);
-        $safe_diet = mysqli_real_escape_string($conn, $diet_type);
+        $safe_diet     = mysqli_real_escape_string($conn, $diet_type);
 
         $check = mysqli_query($conn, "SELECT metric_id FROM Health_Metrics WHERE user_id = $user_id LIMIT 1");
 
@@ -125,9 +119,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         if (mysqli_query($conn, $sql)) {
             $message = "Saved successfully.";
             $calories = (string) $calories_calc;
-            $protein = (string) $protein_calc;
-            $carbs = (string) $carbs_calc;
-            $fats = (string) $fats_calc;
+            $protein  = (string) $protein_calc;
+            $carbs    = (string) $carbs_calc;
+            $fats     = (string) $fats_calc;
         } else {
             $message = "Error: " . mysqli_error($conn);
         }
@@ -142,24 +136,24 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <body>
     <h2>Health Profile and Calorie Calculator</h2>
     <ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
-    <li><a href="health_profile.php">Health Profile</a></li>
-    <li><a href="diet_selection.php">Diet Selection</a></li>
-    <li><a href="menu.php">Menu</a></li>
-    <li><a href="orders.php">Orders</a></li>
-    <li><a href="subscriptions.php">Subscriptions</a></li>
+        <li><a href="health_profile.php">Health Profile</a></li>
+        <li><a href="diet_selection.php">Diet Selection</a></li>
+        <li><a href="menu.php">Menu</a></li>
+        <li><a href="orders.php">Orders</a></li>
+        <li><a href="subscriptions.php">Subscriptions</a></li>
 
-    <?php if ($role === 'Staff' || $role === 'Admin') { ?>
-        <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
-    <?php } ?>
+        <?php if ($role === 'Staff' || $role === 'Admin') { ?>
+            <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
+        <?php } ?>
 
-    <?php if ($role === 'Admin') { ?>
-        <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
-    <?php } ?>
+        <?php if ($role === 'Admin') { ?>
+            <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
+        <?php } ?>
 
-    <li><a href="logout.php">Logout</a></li>
+        <li><a href="logout.php">Logout</a></li>
     </ul>
 
-    <?php if ($message != "") echo "<p>" . htmlspecialchars($message, ENT_QUOTES, "UTF-8") . "</p>"; ?>
+    <?php if ($message !== "") echo "<p>" . htmlspecialchars($message, ENT_QUOTES, "UTF-8") . "</p>"; ?>
     <form method="POST" action="health_profile.php">
         <label>Weight (kg):</label>
         <input type="number" step="0.1" min="1" name="weight" value="<?php echo htmlspecialchars($weight, ENT_QUOTES, "UTF-8"); ?>" required><br><br>
@@ -190,7 +184,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         <button type="submit">Save and Calculate</button>
     </form>
 
-    <?php if ($calories != "") { ?>
+    <?php if ($calories !== "") { ?>
         <h3>Daily Targets:</h3>
         <p>Calories: <?php echo (int) $calories; ?> kcal</p>
         <p>Protein: <?php echo (float) $protein; ?> g | Carbs: <?php echo (float) $carbs; ?> g | Fats: <?php echo (float) $fats; ?> g</p>
