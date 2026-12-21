@@ -7,6 +7,7 @@ require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/db.php';
 require_role(['Admin']);
 
+$role = $_SESSION['role'] ?? '';
 $allowed_diets = ['High-Protein', 'Low-Carb', 'Vegetarian'];
 
 $metrics = ['total_meals' => 0, 'total_orders' => 0, 'pending_orders' => 0];
@@ -63,7 +64,9 @@ $token = csrf_token();
 <body>
 <header>
     <div><strong>NutriSmart — Admin Dashboard</strong><div>Menu management (FR-09)</div></div>
-    <ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
+    <div><?= h($_SESSION['name'] ?? 'Admin') ?> | <a href="logout.php">Logout</a></div>
+</header>
+<ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
     <li><a href="health_profile.php">Health Profile</a></li>
     <li><a href="diet_selection.php">Diet Selection</a></li>
     <li><a href="menu.php">Menu</a></li>
@@ -79,9 +82,7 @@ $token = csrf_token();
     <?php } ?>
 
     <li><a href="logout.php">Logout</a></li>
-    </ul>
-
-</header>
+</ul>
 <main>
     <section>
         <div>Total meals <strong><?= $metrics['total_meals'] ?></strong></div>
