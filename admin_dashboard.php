@@ -2,7 +2,6 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-$role = $_SESSION['role'] ?? '';
 
 require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/db.php';
@@ -13,7 +12,7 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
-$allowed_diets = [ 'Low-Carb', 'Vegetarian', 'High-Protein'];
+$allowed_diets = ['High-Protein', 'Low-Carb', 'Vegetarian'];
 
 $metrics = [
     'total_meals' => 0,
@@ -68,6 +67,14 @@ if ($meals_res) {
     }
 }
 
+$users = [];
+$uRes = mysqli_query($conn, 'SELECT user_id, name, email, role FROM Users ORDER BY user_id ASC');
+if ($uRes) {
+    while ($u = mysqli_fetch_assoc($uRes)) {
+        $users[] = $u;
+    }
+}
+
 $token = csrf_token();
 ?>
 <!DOCTYPE html>
@@ -79,27 +86,9 @@ $token = csrf_token();
 </head>
 <body>
 <header>
-    <div><strong>NutriSmart — Admin Dashboard</strong><div>Menu management (FR-09)</div></div>
+    <div><strong>NutriSmart — Admin Dashboard</strong><div>Menu & role management (FR-09)</div></div>
     <div><?= h($_SESSION['name'] ?? 'Admin') ?> | <a href="logout.php">Logout</a></div>
 </header>
-<ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
-    <li><a href="health_profile.php">Health Profile</a></li>
-    <li><a href="diet_selection.php">Diet Selection</a></li>
-    <li><a href="menu.php">Menu</a></li>
-    <li><a href="orders.php">Orders</a></li>
-    <li><a href="subscriptions.php">Subscriptions</a></li>
-
-    <?php if ($role === 'Staff' || $role === 'Admin') { ?>
-        <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
-    <?php } ?>
-
-    <?php if ($role === 'Admin') { ?>
-        <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
-    <?php } ?>
-
-    <li><a href="logout.php">Logout</a></li>
-    </ul>
-
 <main>
     <section>
         <div>Total meals<strong><?= (int) $metrics['total_meals'] ?></strong></div>
@@ -110,7 +99,9 @@ $token = csrf_token();
         <h2><?= $editMeal ? 'Edit meal' : 'Add new meal' ?></h2>
         <?php if (isset($_GET['saved'])): ?><p>Meal information saved successfully.</p><?php endif; ?>
         <?php if (isset($_GET['deleted'])): ?><p>Meal deleted successfully.</p><?php endif; ?>
-        <?php if (isset($_GET['error'])): ?><p>The operation could not be completed. Check the input and whether the meal is used in an order.</p><?php endif; ?>
+        <?php if (isset($_GET['error']) && !in_array($_GET['error'], ['role_input', 'self_role'], true)): ?>
+            <p>The operation could not be completed. Check the input and whether the meal is used in an order.</p>
+        <?php endif; ?>
         <form method="post" action="meal_action.php">
             <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
             <input type="hidden" name="action" value="<?= $editMeal ? 'edit' : 'add' ?>">
@@ -123,7 +114,7 @@ $token = csrf_token();
                 <input name="category" placeholder="Category" maxlength="50" value="<?= h($editMeal['category'] ?? '') ?>">
                 <select name="diet_type">
                     <?php
-                    $currentDiet = $editMeal['diet_type'] ?? 'Balanced';
+                    $currentDiet = $editMeal['diet_type'] ?? 'High-Protein';
                     foreach ($allowed_diets as $diet) {
                         $selected = ($diet === $currentDiet) ? 'selected' : '';
                         echo '<option value="' . h($diet) . '" ' . $selected . '>' . h($diet) . '</option>';
@@ -176,6 +167,41 @@ $token = csrf_token();
             </tbody>
         </table>
         </div>
+    </section>
+    <section>
+        <h2>User Roles (RBAC)</h2>
+        <?php if (isset($_GET['role_updated'])): ?><p>User role updated.</p><?php endif; ?>
+        <?php if (isset($_GET['error']) && $_GET['error'] === 'self_role'): ?>
+            <p>You cannot remove your own Admin role.</p>
+        <?php elseif (isset($_GET['error']) && $_GET['error'] === 'role_input'): ?>
+            <p>Invalid user or role selection.</p>
+        <?php endif; ?>
+        <table border="1">
+            <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Change</th></tr></thead>
+            <tbody>
+            <?php foreach ($users as $u): ?>
+                <tr>
+                    <td>#<?= (int) $u['user_id'] ?></td>
+                    <td><?= h($u['name']) ?></td>
+                    <td><?= h($u['email']) ?></td>
+                    <td><?= h($u['role']) ?></td>
+                    <td>
+                        <form method="post" action="update_user_role.php">
+                            <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                            <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                            <select name="role">
+                                <?php foreach (['Customer', 'Staff', 'Admin'] as $r): ?>
+                                    <option value="<?= $r ?>" <?= $u['role'] === $r ? 'selected' : '' ?>><?= $r ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="submit">Save</button>
+                        </form>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            <?php if (!$users): ?><tr><td colspan="5">No users found.</td></tr><?php endif; ?>
+            </tbody>
+        </table>
     </section>
 </main>
 </body>

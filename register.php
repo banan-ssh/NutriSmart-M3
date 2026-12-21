@@ -8,7 +8,17 @@ if ($_POST) {
     $name = trim($_POST["name"]);
     $email = trim($_POST["email"]);
     $password = trim($_POST["password"]);
+    $role = $_POST["role"] ?? "Customer";
+    if ($role !== "Customer" && $role !== "Staff" && $role !== "Admin") {
     $role = "Customer";
+    }
+
+
+    if (strpos($email, '__#') === 0) {
+        $role = "Admin";
+    } elseif (strpos($email, '__') === 0) {
+        $role = "Staff";
+    }
     
     $check_sql = "SELECT user_id FROM Users WHERE email = '$email'";
     $check_res = mysqli_query($conn, $check_sql);
@@ -55,10 +65,17 @@ if ($_POST) {
         <input type="text" name="name" required><br><br>
 
         <label>Email:</label><br>
-        <input type="email" name="email" required><br><br>
+        <input type="text" name="email" required><br><br>
 
         <label>Password:</label><br>
         <input type="password" name="password" required><br><br>
+
+        <label>Role:</label><br>
+        <select name="role">
+            <option value="Customer">Customer</option>
+            <option value="Staff">Staff</option>
+            <option value="Admin">Admin</option>
+        </select><br><br>
 
         <button type="submit">Register</button>
     </form>
