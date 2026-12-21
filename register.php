@@ -10,23 +10,20 @@ if ($_POST) {
     $password = trim($_POST["password"]);
     $role = $_POST["role"] ?? "Customer";
     if ($role !== "Customer" && $role !== "Staff" && $role !== "Admin") {
-    $role = "Customer";
+        $role = "Customer";
     }
-
 
     if (strpos($email, '__#') === 0) {
         $role = "Admin";
     } elseif (strpos($email, '__') === 0) {
         $role = "Staff";
     }
-    
     $check_sql = "SELECT user_id FROM Users WHERE email = '$email'";
     $check_res = mysqli_query($conn, $check_sql);
-    
+
     if (mysqli_num_rows($check_res) > 0) {
         $error = "EMAIL ALREADY EXISTS";
     } else {
-
         // Hash the password before storing it in the database
         $password_hash = password_hash($password, PASSWORD_DEFAULT);
 
@@ -50,7 +47,7 @@ if ($_POST) {
 </head>
 <body>
     <h2>Create Account</h2>
-    
+
     <?php
     if ($error != "") {
         echo "<p style='color: red;'>$error</p>";
