@@ -2,7 +2,8 @@
 session_start();
 require 'db.php';
 
-$allowed_diets = ['High-Protein', 'Low-Carb', 'Vegetarian', 'Balanced'];
+$role = $_SESSION['role'] ?? '';
+$allowed_diets = ['High-Protein', 'Low-Carb', 'Vegetarian'];
 $diet = $_GET['diet'] ?? 'All';
 
 $sql = "SELECT m.*, n.calories, n.protein, n.carbs, n.fats
@@ -27,20 +28,36 @@ if ($res) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
     <title>Menu</title>
 </head>
 <body>
+    <ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
+        <li><a href="health_profile.php">Health Profile</a></li>
+        <li><a href="diet_selection.php">Diet Selection</a></li>
+        <li><a href="menu.php">Menu</a></li>
+        <li><a href="orders.php">Orders</a></li>
+        <li><a href="subscriptions.php">Subscriptions</a></li>
+
+        <?php if ($role === 'Staff' || $role === 'Admin') { ?>
+            <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
+        <?php } ?>
+
+        <?php if ($role === 'Admin') { ?>
+            <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
+        <?php } ?>
+
+        <li><a href="logout.php">Logout</a></li>
+    </ul>
+
     <h2>Menu</h2>
-    <form method="GET">
+    <form method="GET" action="menu.php">
         <select name="diet">
             <option value="All" <?= $diet === 'All' ? 'selected' : '' ?>>All</option>
             <option value="High-Protein" <?= $diet === 'High-Protein' ? 'selected' : '' ?>>High-Protein</option>
             <option value="Low-Carb" <?= $diet === 'Low-Carb' ? 'selected' : '' ?>>Low-Carb</option>
             <option value="Vegetarian" <?= $diet === 'Vegetarian' ? 'selected' : '' ?>>Vegetarian</option>
-            <option value="Balanced" <?= $diet === 'Balanced' ? 'selected' : '' ?>>Balanced</option>
         </select>
         <button type="submit">Filter</button>
     </form>
@@ -57,6 +74,5 @@ if ($res) {
             <a href="customize_meal.php?meal_id=<?= (int)$m['meal_id'] ?>">Customize</a>
         </div>
     <?php endforeach; ?>
-    <a href="orders.php">Orders</a>
 </body>
 </html>

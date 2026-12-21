@@ -1,6 +1,7 @@
 <?php
 session_start();
 require 'db.php';
+$role = $_SESSION['role'] ?? '';
 
 $meal_id = (int)($_GET['meal_id'] ?? $_POST['meal_id'] ?? 1);
 if ($meal_id <= 0) {
@@ -70,13 +71,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html >
 <head>
-    <meta charset="UTF-8">
+    
     <title>Customize Meal</title>
 </head>
 <body>
-    <a href="menu.php">Back</a>
+    <ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
+    <li><a href="health_profile.php">Health Profile</a></li>
+    <li><a href="diet_selection.php">Diet Selection</a></li>
+    <li><a href="menu.php">Menu</a></li>
+    <li><a href="orders.php">Orders</a></li>
+    <li><a href="subscriptions.php">Subscriptions</a></li>
+
+    <?php if ($role === 'Staff' || $role === 'Admin') { ?>
+        <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
+    <?php } ?>
+
+    <?php if ($role === 'Admin') { ?>
+        <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
+    <?php } ?>
+
+    <li><a href="logout.php">Logout</a></li>
+    </ul>
+
     <h2><?= htmlspecialchars($meal['name']) ?></h2>
     <?php if ($msg): ?><p><?= htmlspecialchars($msg) ?></p><?php endif; ?>
 

@@ -2,6 +2,7 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+$role = $_SESSION['role'] ?? '';
 
 require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/db.php';
@@ -99,6 +100,24 @@ $allowedStatuses = ['Pending', 'Preparing', 'Delivered', 'Cancelled'];
     <div><strong>NutriSmart — Staff Dashboard</strong><div>Order management (FR-08)</div></div>
     <div><?= h($_SESSION['name'] ?? 'Staff') ?> | <a href="logout.php">Logout</a></div>
 </header>
+<ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
+    <li><a href="health_profile.php">Health Profile</a></li>
+    <li><a href="diet_selection.php">Diet Selection</a></li>
+    <li><a href="menu.php">Menu</a></li>
+    <li><a href="orders.php">Orders</a></li>
+    <li><a href="subscriptions.php">Subscriptions</a></li>
+
+    <?php if ($role === 'Staff' || $role === 'Admin') { ?>
+        <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
+    <?php } ?>
+
+    <?php if ($role === 'Admin') { ?>
+        <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
+    <?php } ?>
+
+    <li><a href="logout.php">Logout</a></li>
+    </ul>
+
 <main>
     <section>
         <div>All orders<strong><?= (int) $counts['total_cnt'] ?></strong></div>

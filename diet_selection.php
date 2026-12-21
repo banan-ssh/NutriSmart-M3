@@ -8,9 +8,10 @@ if (!isset($_SESSION["user_id"])) {
 }
 
 $user_id = (int) $_SESSION["user_id"];
+$role    = $_SESSION["role"] ?? "";
 $message = "";
-$selected_diet = "Balanced";
-$allowed_diets = ["Balanced", "Low-Carb", "Vegetarian", "High-Protein"];
+$selected_diet = "High-Protein";
+$allowed_diets = ["Low-Carb", "Vegetarian", "High-Protein"];
 
 if (isset($_GET["diet"]) && in_array($_GET["diet"], $allowed_diets, true)) {
     $selected_diet = $_GET["diet"];
@@ -62,13 +63,33 @@ if ($meal_result) {
 </head>
 <body>
     <h2>Diet Selection and Meals</h2>
+    <ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
+    <li><a href="health_profile.php">Health Profile</a></li>
+    <li><a href="diet_selection.php">Diet Selection</a></li>
+    <li><a href="menu.php">Menu</a></li>
+    <li><a href="orders.php">Orders</a></li>
+    <li><a href="subscriptions.php">Subscriptions</a></li>
+
+    <?php if ($role === 'Staff' || $role === 'Admin') { ?>
+        <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
+    <?php } ?>
+
+    <?php if ($role === 'Admin') { ?>
+        <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
+    <?php } ?>
+
+    <li><a href="logout.php">Logout</a></li>
+    </ul>
+
+
+
     <?php if ($message != "") echo "<p>" . htmlspecialchars($message, ENT_QUOTES, "UTF-8") . "</p>"; ?>
 
     <form method="POST" action="diet_selection.php">
         <label>Select Diet:</label>
         <select name="diet_type">
             <?php foreach ($allowed_diets as $diet) { ?>
-                <option value="<?php echo htmlspecialchars($diet, ENT_QUOTES, "UTF-8"); ?>" <?php if ($diet == $selected_diet) echo "selected"; ?>>
+                <option value="<?php echo htmlspecialchars($diet, ENT_QUOTES, "UTF-8"); ?>" <?php if ($diet === $selected_diet) echo "selected"; ?>>
                     <?php echo htmlspecialchars($diet, ENT_QUOTES, "UTF-8"); ?>
                 </option>
             <?php } ?>

@@ -8,93 +8,129 @@ if (!isset($_SESSION["user_id"])) {
 }
 
 $user_id = (int) $_SESSION["user_id"];
+$role    = $_SESSION["role"] ?? "";
 $message = "";
+
+$allowed_activities = ["Light", "Moderate", "Active"];
+$allowed_diets = ["Low-Carb", "Vegetarian", "High-Protein"];
+
+
+$weight = "";
+$age = "";
+$water = "2.0";
+$activity = "Light";
+$exercise = "";
+$diet_type = "High-Protein";
+
 $calories = "";
 $protein = "";
 $carbs = "";
 $fats = "";
-$diet_type = "Balanced";
 
-$allowed_activities = ["Light", "Moderate", "Active"];
-$allowed_diets = ["Balanced", "Low-Carb", "Vegetarian", "High-Protein"];
+$existing_res = mysqli_query(
+    $conn,
+    "SELECT weight, age, water_intake_ratio, activity_level, exercise_frequency, diet_type, daily_calories, protein_g, carbs_g, fats_g
+     FROM Health_Metrics
+     WHERE user_id = $user_id
+     LIMIT 1"
+);
+
+if ($existing_res && mysqli_num_rows($existing_res) > 0) {
+    $row = mysqli_fetch_assoc($existing_res);
+    $weight = (string) $row["weight"];
+    $age = (string) $row["age"];
+    $water = (string) $row["water_intake_ratio"];
+    $activity = in_array($row["activity_level"], $allowed_activities, true) ? $row["activity_level"] : "Light";
+    $exercise = (string) $row["exercise_frequency"];
+    $diet_type = in_array($row["diet_type"], $allowed_diets, true) ? $row["diet_type"] : "High-Protein";
+    $calories = (string) $row["daily_calories"];
+    $protein = (string) $row["protein_g"];
+    $carbs = (string) $row["carbs_g"];
+    $fats = (string) $row["fats_g"];
+}
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $weight = (float) ($_POST["weight"] ?? 0);
-    $age = (int) ($_POST["age"] ?? 0);
-    $water = (float) ($_POST["water_intake_ratio"] ?? 0);
-    $activity = $_POST["activity_level"] ?? "Light";
-    $exercise = trim($_POST["exercise_frequency"] ?? "");
-    $diet_type = $_POST["diet_type"] ?? "Balanced";
+    $weight_input = (float) ($_POST["weight"] ?? 0);
+    $age_input = (int) ($_POST["age"] ?? 0);
+    $water_input = (float) ($_POST["water_intake_ratio"] ?? 0);
+    $activity_input = $_POST["activity_level"] ?? "Light";
+    $exercise_input = trim($_POST["exercise_frequency"] ?? "");
+    $diet_input = $_POST["diet_type"] ?? "High-Protein";
 
-    if (!in_array($activity, $allowed_activities, true)) {
-        $activity = "Light";
-    }
-    if (!in_array($diet_type, $allowed_diets, true)) {
-        $diet_type = "Balanced";
-    }
+    $weight = (string) $_POST["weight"];
+    $age = (string) $_POST["age"];
+    $water = (string) $_POST["water_intake_ratio"];
+    $exercise = $exercise_input;
 
-    $factor = 1.375;
-    if ($activity == "Moderate") {
-        $factor = 1.55;
-    } elseif ($activity == "Active") {
-        $factor = 1.725;
-    }
+    if ($weight_input <= 0 || $age_input <= 0 || $water_input < 0) {
+        $message = "Please enter valid positive values for weight, age, and water intake.";
+    } else {
+        $activity = in_array($activity_input, $allowed_activities, true) ? $activity_input : "Light";
+        $diet_type = in_array($diet_input, $allowed_diets, true) ? $diet_input : "High-Protein";
 
-    $bmr = (10 * $weight) + (6.25 * 165) - (5 * $age) - 161;
-    $calories = round($bmr * $factor);
+        $factor = 1.375;
+        if ($activity == "Moderate") {
+            $factor = 1.55;
+        } elseif ($activity == "Active") {
+            $factor = 1.725;
+        }
 
-    $p_ratio = 0.30;
-    $c_ratio = 0.40;
-    $f_ratio = 0.30;
+        $bmr = (10 * $weight_input) + (6.25 * 165) - (5 * $age_input) - 161;
+        $calories_calc = round($bmr * $factor);
 
-    if ($diet_type == "Low-Carb") {
-        $p_ratio = 0.35;
-        $c_ratio = 0.15;
-        $f_ratio = 0.50;
-    } elseif ($diet_type == "High-Protein") {
         $p_ratio = 0.40;
         $c_ratio = 0.35;
         $f_ratio = 0.25;
-    } elseif ($diet_type == "Vegetarian") {
-        $p_ratio = 0.25;
-        $c_ratio = 0.45;
-        $f_ratio = 0.30;
-    }
 
-    $protein = round(($calories * $p_ratio) / 4, 1);
-    $carbs = round(($calories * $c_ratio) / 4, 1);
-    $fats = round(($calories * $f_ratio) / 9, 1);
+        if ($diet_type == "Low-Carb") {
+            $p_ratio = 0.35;
+            $c_ratio = 0.15;
+            $f_ratio = 0.50;
+        } elseif ($diet_type == "Vegetarian") {
+            $p_ratio = 0.25;
+            $c_ratio = 0.45;
+            $f_ratio = 0.30;
+        }
 
-    $safe_activity = mysqli_real_escape_string($conn, $activity);
-    $safe_exercise = mysqli_real_escape_string($conn, $exercise);
-    $safe_diet = mysqli_real_escape_string($conn, $diet_type);
+        $protein_calc = round(($calories_calc * $p_ratio) / 4, 1);
+        $carbs_calc = round(($calories_calc * $c_ratio) / 4, 1);
+        $fats_calc = round(($calories_calc * $f_ratio) / 9, 1);
 
-    $check = mysqli_query($conn, "SELECT metric_id FROM Health_Metrics WHERE user_id = $user_id LIMIT 1");
+        $safe_activity = mysqli_real_escape_string($conn, $activity);
+        $safe_exercise = mysqli_real_escape_string($conn, $exercise_input);
+        $safe_diet = mysqli_real_escape_string($conn, $diet_type);
 
-    if ($check && mysqli_num_rows($check) > 0) {
-        $sql = "UPDATE Health_Metrics SET
-                weight = $weight,
-                age = $age,
-                water_intake_ratio = $water,
-                activity_level = '$safe_activity',
-                exercise_frequency = '$safe_exercise',
-                diet_type = '$safe_diet',
-                daily_calories = $calories,
-                protein_g = $protein,
-                carbs_g = $carbs,
-                fats_g = $fats
-                WHERE user_id = $user_id";
-    } else {
-        $sql = "INSERT INTO Health_Metrics
-                (user_id, weight, age, water_intake_ratio, activity_level, exercise_frequency, diet_type, daily_calories, protein_g, carbs_g, fats_g)
-                VALUES
-                ($user_id, $weight, $age, $water, '$safe_activity', '$safe_exercise', '$safe_diet', $calories, $protein, $carbs, $fats)";
-    }
+        $check = mysqli_query($conn, "SELECT metric_id FROM Health_Metrics WHERE user_id = $user_id LIMIT 1");
 
-    if (mysqli_query($conn, $sql)) {
-        $message = "Saved successfully.";
-    } else {
-        $message = "Error: " . mysqli_error($conn);
+        if ($check && mysqli_num_rows($check) > 0) {
+            $sql = "UPDATE Health_Metrics SET
+                    weight = $weight_input,
+                    age = $age_input,
+                    water_intake_ratio = $water_input,
+                    activity_level = '$safe_activity',
+                    exercise_frequency = '$safe_exercise',
+                    diet_type = '$safe_diet',
+                    daily_calories = $calories_calc,
+                    protein_g = $protein_calc,
+                    carbs_g = $carbs_calc,
+                    fats_g = $fats_calc
+                    WHERE user_id = $user_id";
+        } else {
+            $sql = "INSERT INTO Health_Metrics
+                    (user_id, weight, age, water_intake_ratio, activity_level, exercise_frequency, diet_type, daily_calories, protein_g, carbs_g, fats_g)
+                    VALUES
+                    ($user_id, $weight_input, $age_input, $water_input, '$safe_activity', '$safe_exercise', '$safe_diet', $calories_calc, $protein_calc, $carbs_calc, $fats_calc)";
+        }
+
+        if (mysqli_query($conn, $sql)) {
+            $message = "Saved successfully.";
+            $calories = (string) $calories_calc;
+            $protein = (string) $protein_calc;
+            $carbs = (string) $carbs_calc;
+            $fats = (string) $fats_calc;
+        } else {
+            $message = "Error: " . mysqli_error($conn);
+        }
     }
 }
 ?>
@@ -105,33 +141,50 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 </head>
 <body>
     <h2>Health Profile and Calorie Calculator</h2>
+    <ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
+    <li><a href="health_profile.php">Health Profile</a></li>
+    <li><a href="diet_selection.php">Diet Selection</a></li>
+    <li><a href="menu.php">Menu</a></li>
+    <li><a href="orders.php">Orders</a></li>
+    <li><a href="subscriptions.php">Subscriptions</a></li>
+
+    <?php if ($role === 'Staff' || $role === 'Admin') { ?>
+        <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
+    <?php } ?>
+
+    <?php if ($role === 'Admin') { ?>
+        <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
+    <?php } ?>
+
+    <li><a href="logout.php">Logout</a></li>
+    </ul>
+
     <?php if ($message != "") echo "<p>" . htmlspecialchars($message, ENT_QUOTES, "UTF-8") . "</p>"; ?>
     <form method="POST" action="health_profile.php">
         <label>Weight (kg):</label>
-        <input type="number" step="0.1" name="weight" required><br><br>
+        <input type="number" step="0.1" min="1" name="weight" value="<?php echo htmlspecialchars($weight, ENT_QUOTES, "UTF-8"); ?>" required><br><br>
 
         <label>Age:</label>
-        <input type="number" name="age" required><br><br>
+        <input type="number" min="1" name="age" value="<?php echo htmlspecialchars($age, ENT_QUOTES, "UTF-8"); ?>" required><br><br>
 
         <label>Water Intake Ratio (L):</label>
-        <input type="number" step="0.1" name="water_intake_ratio" value="2.0"><br><br>
+        <input type="number" step="0.1" min="0" name="water_intake_ratio" value="<?php echo htmlspecialchars($water, ENT_QUOTES, "UTF-8"); ?>"><br><br>
 
         <label>Activity Level:</label>
         <select name="activity_level">
-            <option value="Light">Light</option>
-            <option value="Moderate">Moderate</option>
-            <option value="Active">Active</option>
+            <option value="Light" <?php echo $activity === "Light" ? "selected" : ""; ?>>Light</option>
+            <option value="Moderate" <?php echo $activity === "Moderate" ? "selected" : ""; ?>>Moderate</option>
+            <option value="Active" <?php echo $activity === "Active" ? "selected" : ""; ?>>Active</option>
         </select><br><br>
 
         <label>Exercise Frequency:</label>
-        <input type="text" name="exercise_frequency" maxlength="50" placeholder="3-4 times/week" required><br><br>
+        <input type="text" name="exercise_frequency" maxlength="50" placeholder="3-4 times/week" value="<?php echo htmlspecialchars($exercise, ENT_QUOTES, "UTF-8"); ?>" required><br><br>
 
         <label>Diet Type:</label>
         <select name="diet_type">
-            <option value="Balanced">Balanced</option>
-            <option value="Low-Carb">Low-Carb</option>
-            <option value="Vegetarian">Vegetarian</option>
-            <option value="High-Protein">High-Protein</option>
+            <option value="High-Protein" <?php echo $diet_type === "High-Protein" ? "selected" : ""; ?>>High-Protein</option>
+            <option value="Low-Carb" <?php echo $diet_type === "Low-Carb" ? "selected" : ""; ?>>Low-Carb</option>
+            <option value="Vegetarian" <?php echo $diet_type === "Vegetarian" ? "selected" : ""; ?>>Vegetarian</option>
         </select><br><br>
 
         <button type="submit">Save and Calculate</button>

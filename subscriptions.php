@@ -3,11 +3,24 @@ session_start();
 require_once "db.php";
 
 $user_id = $_SESSION['user_id'] ?? null;
+$role    = $_SESSION['role'] ?? '';
 $message = "";
+
+$has_active = false;
+if ($user_id) {
+    $uid = (int) $user_id;
+    $check_sql = "SELECT subscription_id FROM Subscriptions WHERE user_id = $uid AND status = 'Active' LIMIT 1";
+    $check_res = mysqli_query($conn, $check_sql);
+    if ($check_res && mysqli_num_rows($check_res) > 0) {
+        $has_active = true;
+    }
+}
 
 if (isset($_POST['subscribe'])) {
     if (!$user_id) {
         $message = "Please log in first.";
+    } elseif ($has_active) {
+        $message = "You already have an active subscription. Cancel it before choosing another plan.";
     } else {
         $uid = (int) $user_id;
         $plan = $_POST['plan_type'] ?? '';
@@ -30,6 +43,7 @@ if (isset($_POST['subscribe'])) {
 
             if (mysqli_query($conn, $sql)) {
                 $message = "Subscription created successfully!";
+                $has_active = true;
             } else {
                 $message = "Error creating subscription.";
             }
@@ -52,6 +66,9 @@ if (isset($_POST['cancel'])) {
 
         if (mysqli_query($conn, $sql) && mysqli_affected_rows($conn) > 0) {
             $message = "Subscription cancelled successfully!";
+            $check_sql = "SELECT subscription_id FROM Subscriptions WHERE user_id = $uid AND status = 'Active' LIMIT 1";
+            $check_res = mysqli_query($conn, $check_sql);
+            $has_active = ($check_res && mysqli_num_rows($check_res) > 0);
         } else {
             $message = "Subscription could not be cancelled.";
         }
@@ -78,6 +95,24 @@ if ($user_id) {
 </head>
 <body>
 <h1>NutriSmart Subscriptions</h1>
+<ul style="list-style:none; padding:10px 14px; margin:0 0 16px 0; display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-bottom:1px solid #ccc;">
+    <li><a href="health_profile.php">Health Profile</a></li>
+    <li><a href="diet_selection.php">Diet Selection</a></li>
+    <li><a href="menu.php">Menu</a></li>
+    <li><a href="orders.php">Orders</a></li>
+    <li><a href="subscriptions.php">Subscriptions</a></li>
+
+    <?php if ($role === 'Staff' || $role === 'Admin') { ?>
+        <li><a href="staff_dashboard.php">Staff Dashboard</a></li>
+    <?php } ?>
+
+    <?php if ($role === 'Admin') { ?>
+        <li><a href="admin_dashboard.php">Admin Dashboard</a></li>
+    <?php } ?>
+
+    <li><a href="logout.php">Logout</a></li>
+    </ul>
+
 <p>Choose your subscription plan.</p>
 
 <?php if ($message !== ""): ?>
@@ -88,14 +123,14 @@ if ($user_id) {
 <p>Enjoy healthy meals for one week.</p>
 <form method="POST">
     <input type="hidden" name="plan_type" value="Weekly">
-    <button type="submit" name="subscribe">Subscribe Weekly</button>
+    <button type="submit" name="subscribe" <?php echo $has_active ? 'disabled' : ''; ?>>Subscribe Weekly</button>
 </form>
 
 <h2>Monthly Plan</h2>
 <p>Enjoy healthy meals for one month.</p>
 <form method="POST">
     <input type="hidden" name="plan_type" value="Monthly">
-    <button type="submit" name="subscribe">Subscribe Monthly</button>
+    <button type="submit" name="subscribe" <?php echo $has_active ? 'disabled' : ''; ?>>Subscribe Monthly</button>
 </form>
 
 <h2>My Subscriptions</h2>
