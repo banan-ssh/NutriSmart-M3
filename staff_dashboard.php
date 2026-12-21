@@ -9,10 +9,11 @@ require_once __DIR__ . '/db.php';
 require_role(['Staff', 'Admin']);
 
 $counts = [
-    'pending_cnt' => 0,
+    'pending_cnt'   => 0,
     'preparing_cnt' => 0,
     'delivered_cnt' => 0,
-    'total_cnt' => 0
+    'cancelled_cnt' => 0,
+    'total_cnt'     => 0,
 ];
 
 $counts_sql = "
@@ -20,6 +21,7 @@ $counts_sql = "
         COALESCE(SUM(status = 'Pending'), 0) AS pending_cnt,
         COALESCE(SUM(status = 'Preparing'), 0) AS preparing_cnt,
         COALESCE(SUM(status = 'Delivered'), 0) AS delivered_cnt,
+        COALESCE(SUM(status = 'Cancelled'), 0) AS cancelled_cnt,
         COUNT(*) AS total_cnt
     FROM Orders
 ";
@@ -112,10 +114,11 @@ $allowedStatuses = ['Pending', 'Preparing', 'Delivered', 'Cancelled'];
 
 <main>
     <section>
-        <div>All orders<strong><?= $counts['total_cnt'] ?></strong></div>
-        <div>Pending<strong><?= $counts['pending_cnt'] ?></strong></div>
-        <div>Preparing<strong><?= $counts['preparing_cnt'] ?></strong></div>
-        <div>Delivered<strong><?= $counts['delivered_cnt'] ?></strong></div>
+        <div>All orders: <strong><?= $counts['total_cnt'] ?></strong></div>
+        <div>Pending: <strong><?= $counts['pending_cnt'] ?></strong></div>
+        <div>Preparing: <strong><?= $counts['preparing_cnt'] ?></strong></div>
+        <div>Delivered: <strong><?= $counts['delivered_cnt'] ?></strong></div>
+        <div>Cancelled: <strong><?= $counts['cancelled_cnt'] ?></strong></div>
     </section>
     <section>
         <h2>Customer orders</h2>
